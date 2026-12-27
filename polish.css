@@ -46,10 +46,6 @@
 #sc .pf-row{margin:0;padding:0;height:58px}
 
 /* Profile colour */
-#sc .card.pf-top{background:linear-gradient(135deg,#8B72FF,#4B2FD6);color:#fff}
-.pf-top .cap{color:rgba(255,255,255,.85)}
-.pf-top .pf-plan{background:#fff;color:#4B2FD6}
-.pf-av{background:linear-gradient(135deg,#FFD3C2,#FF8F86)}
 .pf-stats div{background:var(--lav);color:var(--ink)}
 .pf-stats div:nth-child(2){background:var(--peach)}
 .pf-stats div:nth-child(3){background:var(--sky)}
