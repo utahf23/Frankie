@@ -234,8 +234,8 @@ window.appSignOut = async function () {
   location.reload();
 };
 
-/* ---------- Premium: owner access + optional OPay payments ---------- */
-const BILLING_URL = ""; // Optional Cloudflare Worker URL (no trailing slash)
+/* ---------- Premium: owner access + Paystack payments ---------- */
+const BILLING_URL = "https://studyapp-pay.utahf23.workers.dev"; // Cloudflare Worker (Paystack)
 const OWNER = "utahf23@gmail.com";
 const isOwner = u => !!u && u.emailVerified && (u.email || "").toLowerCase() === OWNER;
 function grantOwner() {
@@ -328,11 +328,11 @@ window.buySub = async function () {
   const b = document.getElementById("pbs");
   if (b) {
     b.disabled = true;
-    b.textContent = "Opening OPay...";
+    b.textContent = "Opening Paystack...";
   }
   try {
     await pushNow();
-    const j = await billing("/opay/create", { plan: psub()[4] });
+    const j = await billing("/paystack/create", { plan: psub()[4] });
     location.assign(j.url);
   } catch (e) {
     paying = false;
@@ -346,7 +346,7 @@ if (BILLING_URL && typeof window.plans === "function") {
   window.plans = () =>
     basePlans().replace(
       "Payments are not connected yet, so subscribing here is a preview.",
-      "Payments are handled securely by OPay."
+      "Payments are handled securely by Paystack."
     );
 }
 
