@@ -44,3 +44,19 @@
 .pf-line b{font-size:14px}
 .pf-btn{box-shadow:var(--sh);margin-bottom:10px}
 #sc .pf-row{margin:0;padding:0;height:58px}
+
+/* Profile colour */
+#sc .card.pf-top{background:linear-gradient(135deg,#8B72FF,#4B2FD6);color:#fff}
+.pf-top .cap{color:rgba(255,255,255,.85)}
+.pf-top .pf-plan{background:#fff;color:#4B2FD6}
+.pf-av{background:linear-gradient(135deg,#FFD3C2,#FF8F86)}
+.pf-stats div{background:var(--lav);color:var(--ink)}
+.pf-stats div:nth-child(2){background:var(--peach)}
+.pf-stats div:nth-child(3){background:var(--sky)}
+.pf-row .ic{box-sizing:border-box;width:38px;height:38px;padding:9px;border-radius:13px;background:var(--lav);color:var(--accent-d)}
+.pf-list>:nth-child(4n+2) .ic{background:var(--peach);color:#B24A12}
+.pf-list>:nth-child(4n+3) .ic{background:var(--mint);color:var(--mint-i)}
+.pf-list>:nth-child(4n+4) .ic{background:var(--sky);color:#1D5FA8}
+.pf-list+.pf-list>:nth-child(1) .ic{background:var(--sky);color:#1D5FA8}
+[data-t=dark] .pf-list>:nth-child(4n+2) .ic{color:#FFB38A}
+[data-t=dark] .pf-list>:nth-child(4n+4) .ic,[data-t=dark] .pf-list+.pf-list>:nth-child(1) .ic{color:#8FC7FF}

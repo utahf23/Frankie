@@ -342,7 +342,7 @@ box-shadow:inset 0 -7px 14px rgba(74,47,212,.28),inset 0 4px 8px rgba(255,255,25
 @media(prefers-reduced-motion:reduce){.bud,.bud>b,.bud i{animation:none}}
 #app:has(.auth)~#mx,.screen:has(.auth) #mx{display:none!important}
 </style>
-<link rel="stylesheet" href="polish.css?v=6">
+<link rel="stylesheet" href="polish.css?v=7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -358,6 +358,7 @@ box-shadow:inset 0 -7px 14px rgba(74,47,212,.28),inset 0 4px 8px rgba(255,255,25
 <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
 <symbol id="home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol><symbol id="edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol><symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol><symbol id="quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"/></symbol><symbol id="notes" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol><symbol id="past" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8"/><path d="M4 4v4h4M12 8v4l3 2"/></symbol><symbol id="cards" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="13" rx="3"/><path d="M7 4h11a3 3 0 0 1 3 3v9"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
 <symbol id="stats" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
 <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
 <symbol id="func" viewBox="0 0 24 24"><path d="M5 18c4 0 3-12 7-12h3M8 12h6"/></symbol>
@@ -959,7 +960,7 @@ ${pfRow('chat','Community',"go('comm')")}
 ${pfRow('stats',planName()+' \u00b7 See plans',"go('plans')")}
 </div>
 <div class="card pf-list">
-${pfAcc('set','clock','Preferences',line('Dark mode','Easier on the eyes at night',sw(S.dark,"S.dark=!S.dark;save();R()"))+line('Offline mode',plr(S.cards.length,'card')+' \u00b7 '+plr((S.notes||[]).length,'note')+' saved on this device',sw(S.off,"S.off=!S.off;save();R()")))}
+${pfAcc('set','gear','Preferences',line('Dark mode','Easier on the eyes at night',sw(S.dark,"S.dark=!S.dark;save();R()"))+line('Offline mode',plr(S.cards.length,'card')+' \u00b7 '+plr((S.notes||[]).length,'note')+' saved on this device',sw(S.off,"S.off=!S.off;save();R()")))}
 ${pfAcc('acc','user','Account',`<p class="cap" style="margin-bottom:12px">${plr(S.quiz.length,'quiz','quizzes')} \u00b7 ${plr(S.cards.length,'flashcard')} \u00b7 ${hours()}h studied</p><b style="font-size:13px">Display name</b><input class="inp" id="nm" value="${esc(S.name)}" style="margin:8px 0 10px"><button class="btn p w" style="margin-bottom:10px" onclick="S.name=V$('nm')||S.name;save();if(window.syncUserProfile)window.syncUserProfile();toast('Saved');R()">Save</button>${btn('Export my data','exportD()')}${btn('Export flashcards (CSV)','exportCards()')}${btn('Sign out',"window.appSignOut?appSignOut():(S.user=0,save(),V='home',R())")}<button class="btn w" style="background:#FFE1E1;color:#B3261E;box-shadow:none" onclick="resetAll(this)">Reset all data</button>`)}
 </div>`}
 async function resetAll(b){if(!b.dataset.a){b.dataset.a=1;b.textContent='Tap again to erase everything';setTimeout(()=>{b.dataset.a='';b.textContent='Reset all data'},4000);return}const keepUser=S.user,keepAcct=S.acct,keepName=S.name,keepSub=S.sub,keepTrial=S.trial;S={user:keepUser,acct:keepAcct,name:keepName,sub:keepSub,trial:keepTrial,les:0,rev:{g:0,t:0},quiz:[],log:{},cards:[],tasks:[],notes:[],qh:[],courses:[],revlog:[],miss:[],exams:[],asg:[],vids:{},friends:[],rooms:[],journal:[],v2:1,v3:1,v4:1,v5:1};MAT=null;AR=[];M=[];CID=0;SG=[];Q=null;VP=null;OUT.notes='';OUT.past='';save();if(window.pushStateNow)await window.pushStateNow();toast('Data reset');V='home';R()}
