@@ -1,5 +1,5 @@
 // Network first, clearing older caches so updates (including app.js) show immediately.
-const C = 'studyapp-v12';
+const C = 'studyapp-v13';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e =>
   e.waitUntil(
@@ -24,4 +24,13 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(r).then(m => m || Response.error()))
   );
+});
+
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Study app', { body: d.body || '', icon: 'icon-192.png' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : clients.openWindow('./')));
 });
