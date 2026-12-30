@@ -103,7 +103,7 @@ export default {
           data.pending = data.pending.filter(x => x !== ref);
           changed = true;
           if (data.refs.includes(ref)) continue;
-          data.until = Math.max(Date.now(), data.until) + p[1] * 864e5;
+          data.until = Math.max(Date.parse(t.paid_at) || Date.now(), data.until) + p[1] * 864e5;
           data.plan = p[0]; data.price = p[2];
           data.refs = [...data.refs, ref].slice(-50);
         }

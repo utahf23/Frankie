@@ -735,8 +735,8 @@ catch(e){toast((e&&e.text)||'Could not create that. Try again.')}it.busy=0;if(se
 /* PLANS, STREAK, CALENDAR, LIBRARY */
 const TRIAL_MS=14*864e5,FREE={ai:10,fc:10,up:3,pg:3,pdf:2,mcq:15},FCMSG='Free includes 10 AI flashcards a day. They reset tomorrow, or go Premium for unlimited flashcards.';
 const NOW=()=>Math.max(Date.now(),S.seen||0);
-const subOn=()=>{const p=S.sub;return p?NOW()<p.until:S.tier=='premium'};
-const onTrial=()=>!subOn()&&!!(S.trial&&NOW()<S.trial+TRIAL_MS);
+const subOn=()=>{const p=S.sub;return !!p&&NOW()<p.until};
+const onTrial=()=>!S.sub&&!!(S.trial&&NOW()<S.trial+TRIAL_MS);
 const isPrem=()=>subOn()||onTrial();
 const planName=()=>subOn()?(S.sub?S.sub.l:'Premium'):onTrial()?'Premium trial \u00b7 '+plr(trialLeft(),'day')+' left':'Free';
 const trialLeft=()=>S.trial?Math.max(0,Math.ceil((S.trial+TRIAL_MS-NOW())/864e5)):0;
