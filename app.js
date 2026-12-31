@@ -57,7 +57,6 @@ async function ensureFirebase() {
       auth = getAuth(app);
       db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
       attachAuthListener();
-      testConnection();
       return { app, auth, db, firebaseConfig };
     })().catch(err => {
       initError = err;
@@ -81,34 +80,11 @@ const OperationType = {
 function handleFirestoreError(error, operationType, path) {
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map(provider => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
     operationType,
-    path,
+    path: path.replace(/users\/[^/]+/, "users/*"),
   };
   console.error("Firestore Error: ", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
-}
-
-async function testConnection() {
-  if (!db) return;
-  try {
-    await getDocFromServer(doc(db, "test", "connection"));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
-    }
-  }
 }
 
 /* ---------- Helpers ---------- */
@@ -141,6 +117,24 @@ function authMsg(e) {
   if (c === "auth/account-exists-with-different-credential")
     return "An account already exists with this email using a different sign-in method.";
   return "Sign-in failed. Please try again.";
+}
+
+// Uploads live only on this device, so keep them per account across sign-out.
+const libKey = uid => LS_KEY + ":lib:" + uid;
+function stashLib(uid) {
+  try {
+    const lib = JSON.parse(localStorage.getItem(LS_KEY) || "{}").lib;
+    localStorage.removeItem(LS_KEY);
+    if (uid && lib && lib.length) localStorage.setItem(libKey(uid), JSON.stringify(lib));
+  } catch {}
+}
+function restoreLib(uid) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(libKey(uid)) || "null");
+    if (!kept) return;
+    if (!S.lib || !S.lib.length) S.lib = kept;
+    localStorage.removeItem(libKey(uid));
+  } catch {}
 }
 
 /* ---------- Login / Signup / Sign Out ---------- */
@@ -221,6 +215,7 @@ window.appSignOut = async function () {
   leaving = true;
   cloudReady = false;
   clearTimeout(syncTimer);
+  const uid = auth && auth.currentUser && auth.currentUser.uid;
   try {
     if (auth) await signOut(auth);
   } catch {
@@ -228,7 +223,7 @@ window.appSignOut = async function () {
     return say("Could not sign out. Try again.");
   }
   try {
-    localStorage.removeItem(LS_KEY);
+    stashLib(uid);
     sessionStorage.removeItem("counted");
   } catch {}
   location.reload();
@@ -358,6 +353,8 @@ let profileDocExists = false;
 let syncTimer = null;
 let leaving = false;
 let forceOut = false;
+let lastSynced = 0;
+let lastJson = "";
 
 const statePath = uid => `users/${uid}/data/state`;
 const stateRef = uid => doc(db, "users", uid, "data", "state");
@@ -441,6 +438,8 @@ async function pushNow() {
         updatedAt: serverTimestamp(),
       });
     }
+    lastSynced = updated;
+    lastJson = json;
     return true;
   } catch (e) {
     try {
@@ -448,6 +447,18 @@ async function pushNow() {
     } catch {}
     return false;
   }
+}
+
+async function pullIfNewer() {
+  const u = auth && auth.currentUser;
+  if (!u || !cloudReady || !navigator.onLine || !lastJson || snapshotJson() !== lastJson) return;
+  try {
+    const snap = await getDocFromServer(stateRef(u.uid));
+    if (snap.exists() && snap.data().updated > lastSynced && snapshotJson() === lastJson) {
+      cloudReady = false;
+      location.reload();
+    }
+  } catch {}
 }
 
 function queueSync() {
@@ -462,6 +473,7 @@ Storage.prototype.setItem = function (k, v) {
 };
 addEventListener("visibilitychange", () => {
   if (document.hidden) pushNow();
+  else pullIfNewer();
 });
 
 function attachAuthListener() {
@@ -474,7 +486,9 @@ onAuthStateChanged(auth, async user => {
 
   if (user && S.acct && S.acct.toLowerCase() !== (user.email || user.uid).toLowerCase()) {
     leaving = true;
-    localStorage.removeItem(LS_KEY);
+    let old = "";
+    try { old = localStorage.getItem(LS_KEY + ":uid") || ""; } catch {}
+    stashLib(old);
     location.reload();
     return;
   }
@@ -558,6 +572,8 @@ onAuthStateChanged(auth, async user => {
   S.name = user.displayName || pendingName || S.name || fallbackName;
   S.user = 1;
   S.acct = em || user.uid;
+  try { localStorage.setItem(LS_KEY + ":uid", user.uid); } catch {}
+  restoreLib(user.uid);
   pendingName = "";
   if (isOwner(user)) grantOwner();
   if (loaded) window.countReturn();
@@ -647,8 +663,42 @@ function getModel() {
     provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_KEY),
     isTokenAutoRefreshEnabled: true,
   });
-  aiModel = getGenerativeModel(getAI(aiApp, { backend: new GoogleAIBackend() }), { model: GEMINI_MODEL });
+  aiModel = getGenerativeModel(getAI(aiApp, { backend: new GoogleAIBackend() }), { model: GEMINI_MODEL }, { timeout: 90000 });
   return aiModel;
+}
+
+// Server-limited AI route. Returns null while the Worker has no AI key, so the direct route is used.
+let proxyOff = false;
+async function viaServer(request, json, onText) {
+  if (proxyOff) return null;
+  let r;
+  try {
+    r = await fetch(BILLING_URL + "/ai", {
+      method: "POST", signal: AbortSignal.timeout(95000),
+      headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: request.contents, json }),
+    });
+  } catch { throw new Error("No connection to the AI server. Try again."); }
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404 || j.code === "ai_off") { proxyOff = true; return null; }
+    throw new Error((r.status === 429 ? "429 " : "") + (j.error || "AI request failed."));
+  }
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "", text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buf += value || "";
+    const lines = buf.split("\n");
+    buf = done ? "" : lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith("data:")) continue;
+      const parts = JSON.parse(l.slice(5)).candidates?.[0]?.content?.parts || [];
+      text += parts.filter(p => !p.thought).map(p => p.text || "").join("");
+      if (!json && onText && text) onText({ text });
+    }
+    if (done) return text;
+  }
 }
 
 function aiError(e) {
@@ -661,7 +711,16 @@ function aiError(e) {
   return { code: "error", text: "AI error: " + m.slice(0, 200) };
 }
 
-async function sample(input, opts) {
+const inFlight = new Map();
+function sample(input, opts) {
+  opts = opts || {};
+  if (opts.onText || (opts.images && opts.images.length)) return runSample(input, opts);
+  const key = JSON.stringify([input, !!opts.json, !!opts.chatMode]);
+  if (!inFlight.has(key)) inFlight.set(key, runSample(input, opts).finally(() => inFlight.delete(key)));
+  return inFlight.get(key);
+}
+
+async function runSample(input, opts) {
   opts = opts || {};
   try {
     await ensureFirebase();
@@ -691,11 +750,14 @@ async function sample(input, opts) {
     const request = opts.json
       ? { contents, generationConfig: { responseMimeType: "application/json" } }
       : { contents };
-    const result = await getModel().generateContentStream(request);
-    let text = "";
-    for await (const chunk of result.stream) {
-      text += chunk.text();
-      if (!opts.json && opts.onText) opts.onText({ text });
+    let text = await viaServer(request, !!opts.json, opts.onText);
+    if (text === null) {
+      const result = await getModel().generateContentStream(request);
+      text = "";
+      for await (const chunk of result.stream) {
+        text += chunk.text();
+        if (!opts.json && opts.onText) opts.onText({ text });
+      }
     }
     if (!text) throw new Error("Empty reply. Try again.");
     return { text };
