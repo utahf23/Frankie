@@ -573,5 +573,5 @@ app.use((err, req, res, _next) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`Study App running at http://${HOST}:${PORT}`);
+  console.log(`Frankie running at http://${HOST}:${PORT}`);
 });

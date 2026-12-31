@@ -92,7 +92,7 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(docId) && docId == 'info';
     }
 
-    // Private synced Study App state snapshot (owner only)
+    // Private synced Frankie state snapshot (owner only)
     match /users/{userId}/data/{docId} {
       allow get: if isOwner(userId) && isValidId(docId) && docId == 'state';
       allow list: if false;

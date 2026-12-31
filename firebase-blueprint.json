@@ -39,7 +39,7 @@
     },
     "UserStudyState": {
       "title": "UserStudyState",
-      "description": "Synchronized Study App state document for a single authenticated user.",
+      "description": "Synchronized Frankie state document for a single authenticated user.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -51,13 +51,13 @@
         },
         "json": {
           "type": "string",
-          "description": "Serialized study app state snapshot (cards, quiz history, notes, tasks, logs, profile preferences).",
+          "description": "Serialized Frankie state snapshot (cards, quiz history, notes, tasks, logs, profile preferences).",
           "minLength": 2,
           "maxLength": 900000
         },
         "updated": {
           "type": "number",
-          "description": "Client-side epoch millisecond timestamp for compatibility with existing Study App snapshots."
+          "description": "Client-side epoch millisecond timestamp for compatibility with existing Frankie snapshots."
         },
         "createdAt": {
           "type": "string",

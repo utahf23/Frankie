@@ -1,4 +1,4 @@
-# Security Specification — Study App Firestore Rules
+# Security Specification — Frankie Firestore Rules
 
 ## Data Invariants
 1. Every document under `/users/{userId}/data/state` and `/users/{userId}/profile/info` belongs strictly to `{userId}` and can never be read, listed, updated, or deleted by any other user or anonymous caller.

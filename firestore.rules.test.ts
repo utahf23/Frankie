@@ -1,5 +1,5 @@
 /**
- * Security rules verification checklist for Study App (see security_spec.md).
+ * Security rules verification checklist for Frankie (see security_spec.md).
  * Run with @firebase/rules-unit-testing against a local Firestore emulator.
  */
 export const dirtyDozenCases = [

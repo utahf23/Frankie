@@ -1,4 +1,4 @@
-// Study App payment server (Cloudflare Worker, Paystack).
+// Frankie payment server (Cloudflare Worker, Paystack).
 // Secrets: PAYSTACK_SECRET, FIREBASE_KEY, WEB_API_KEY, GEMINI_API_KEY (enables /ai)
 // Optional vars: AI_FREE_DAILY, AI_PREMIUM_DAILY, AI_PER_MINUTE, AI_MAX_CHARS
 const SITE = "https://utahf23.github.io/Studyapp/";
