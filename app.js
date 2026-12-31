@@ -119,6 +119,24 @@ function authMsg(e) {
   return "Sign-in failed. Please try again.";
 }
 
+// Uploads live only on this device, so keep them per account across sign-out.
+const libKey = uid => LS_KEY + ":lib:" + uid;
+function stashLib(uid) {
+  try {
+    const lib = JSON.parse(localStorage.getItem(LS_KEY) || "{}").lib;
+    localStorage.removeItem(LS_KEY);
+    if (uid && lib && lib.length) localStorage.setItem(libKey(uid), JSON.stringify(lib));
+  } catch {}
+}
+function restoreLib(uid) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(libKey(uid)) || "null");
+    if (!kept) return;
+    if (!S.lib || !S.lib.length) S.lib = kept;
+    localStorage.removeItem(libKey(uid));
+  } catch {}
+}
+
 /* ---------- Login / Signup / Sign Out ---------- */
 window.__fbAuthReady = true;
 let pendingName = "";
@@ -197,6 +215,7 @@ window.appSignOut = async function () {
   leaving = true;
   cloudReady = false;
   clearTimeout(syncTimer);
+  const uid = auth && auth.currentUser && auth.currentUser.uid;
   try {
     if (auth) await signOut(auth);
   } catch {
@@ -204,7 +223,7 @@ window.appSignOut = async function () {
     return say("Could not sign out. Try again.");
   }
   try {
-    localStorage.removeItem(LS_KEY);
+    stashLib(uid);
     sessionStorage.removeItem("counted");
   } catch {}
   location.reload();
@@ -334,6 +353,8 @@ let profileDocExists = false;
 let syncTimer = null;
 let leaving = false;
 let forceOut = false;
+let lastSynced = 0;
+let lastJson = "";
 
 const statePath = uid => `users/${uid}/data/state`;
 const stateRef = uid => doc(db, "users", uid, "data", "state");
@@ -417,6 +438,8 @@ async function pushNow() {
         updatedAt: serverTimestamp(),
       });
     }
+    lastSynced = updated;
+    lastJson = json;
     return true;
   } catch (e) {
     try {
@@ -424,6 +447,18 @@ async function pushNow() {
     } catch {}
     return false;
   }
+}
+
+async function pullIfNewer() {
+  const u = auth && auth.currentUser;
+  if (!u || !cloudReady || !navigator.onLine || !lastJson || snapshotJson() !== lastJson) return;
+  try {
+    const snap = await getDocFromServer(stateRef(u.uid));
+    if (snap.exists() && snap.data().updated > lastSynced && snapshotJson() === lastJson) {
+      cloudReady = false;
+      location.reload();
+    }
+  } catch {}
 }
 
 function queueSync() {
@@ -438,6 +473,7 @@ Storage.prototype.setItem = function (k, v) {
 };
 addEventListener("visibilitychange", () => {
   if (document.hidden) pushNow();
+  else pullIfNewer();
 });
 
 function attachAuthListener() {
@@ -450,7 +486,9 @@ onAuthStateChanged(auth, async user => {
 
   if (user && S.acct && S.acct.toLowerCase() !== (user.email || user.uid).toLowerCase()) {
     leaving = true;
-    localStorage.removeItem(LS_KEY);
+    let old = "";
+    try { old = localStorage.getItem(LS_KEY + ":uid") || ""; } catch {}
+    stashLib(old);
     location.reload();
     return;
   }
@@ -534,6 +572,8 @@ onAuthStateChanged(auth, async user => {
   S.name = user.displayName || pendingName || S.name || fallbackName;
   S.user = 1;
   S.acct = em || user.uid;
+  try { localStorage.setItem(LS_KEY + ":uid", user.uid); } catch {}
+  restoreLib(user.uid);
   pendingName = "";
   if (isOwner(user)) grantOwner();
   if (loaded) window.countReturn();
@@ -671,7 +711,16 @@ function aiError(e) {
   return { code: "error", text: "AI error: " + m.slice(0, 200) };
 }
 
-async function sample(input, opts) {
+const inFlight = new Map();
+function sample(input, opts) {
+  opts = opts || {};
+  if (opts.onText || (opts.images && opts.images.length)) return runSample(input, opts);
+  const key = JSON.stringify([input, !!opts.json, !!opts.chatMode]);
+  if (!inFlight.has(key)) inFlight.set(key, runSample(input, opts).finally(() => inFlight.delete(key)));
+  return inFlight.get(key);
+}
+
+async function runSample(input, opts) {
   opts = opts || {};
   try {
     await ensureFirebase();
