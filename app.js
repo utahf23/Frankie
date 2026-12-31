@@ -57,7 +57,6 @@ async function ensureFirebase() {
       auth = getAuth(app);
       db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
       attachAuthListener();
-      testConnection();
       return { app, auth, db, firebaseConfig };
     })().catch(err => {
       initError = err;
@@ -81,34 +80,11 @@ const OperationType = {
 function handleFirestoreError(error, operationType, path) {
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map(provider => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
     operationType,
-    path,
+    path: path.replace(/users\/[^/]+/, "users/*"),
   };
   console.error("Firestore Error: ", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
-}
-
-async function testConnection() {
-  if (!db) return;
-  try {
-    await getDocFromServer(doc(db, "test", "connection"));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
-    }
-  }
 }
 
 /* ---------- Helpers ---------- */
@@ -647,8 +623,42 @@ function getModel() {
     provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_KEY),
     isTokenAutoRefreshEnabled: true,
   });
-  aiModel = getGenerativeModel(getAI(aiApp, { backend: new GoogleAIBackend() }), { model: GEMINI_MODEL });
+  aiModel = getGenerativeModel(getAI(aiApp, { backend: new GoogleAIBackend() }), { model: GEMINI_MODEL }, { timeout: 90000 });
   return aiModel;
+}
+
+// Server-limited AI route. Returns null while the Worker has no AI key, so the direct route is used.
+let proxyOff = false;
+async function viaServer(request, json, onText) {
+  if (proxyOff) return null;
+  let r;
+  try {
+    r = await fetch(BILLING_URL + "/ai", {
+      method: "POST", signal: AbortSignal.timeout(95000),
+      headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: request.contents, json }),
+    });
+  } catch { throw new Error("No connection to the AI server. Try again."); }
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404 || j.code === "ai_off") { proxyOff = true; return null; }
+    throw new Error((r.status === 429 ? "429 " : "") + (j.error || "AI request failed."));
+  }
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "", text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buf += value || "";
+    const lines = buf.split("\n");
+    buf = done ? "" : lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith("data:")) continue;
+      const parts = JSON.parse(l.slice(5)).candidates?.[0]?.content?.parts || [];
+      text += parts.filter(p => !p.thought).map(p => p.text || "").join("");
+      if (!json && onText && text) onText({ text });
+    }
+    if (done) return text;
+  }
 }
 
 function aiError(e) {
@@ -691,11 +701,14 @@ async function sample(input, opts) {
     const request = opts.json
       ? { contents, generationConfig: { responseMimeType: "application/json" } }
       : { contents };
-    const result = await getModel().generateContentStream(request);
-    let text = "";
-    for await (const chunk of result.stream) {
-      text += chunk.text();
-      if (!opts.json && opts.onText) opts.onText({ text });
+    let text = await viaServer(request, !!opts.json, opts.onText);
+    if (text === null) {
+      const result = await getModel().generateContentStream(request);
+      text = "";
+      for await (const chunk of result.stream) {
+        text += chunk.text();
+        if (!opts.json && opts.onText) opts.onText({ text });
+      }
     }
     if (!text) throw new Error("Empty reply. Try again.");
     return { text };

@@ -496,6 +496,8 @@ app.get('/api/youtube/oembed', async (req, res) => {
 // Do not expose server source, rules, configs, package metadata, or dotfiles over HTTP.
 const BLOCKED_PREFIXES = [
   '/server',
+  '/push-worker',
+  '/tests',
   '/node_modules',
   '/.env',
   '/.git',
@@ -509,7 +511,9 @@ const BLOCKED_PREFIXES = [
 ];
 
 app.use((req, res, next) => {
-  const reqPath = req.path.toLowerCase();
+  let reqPath;
+  try { reqPath = path.posix.normalize(decodeURIComponent(req.path)).toLowerCase(); }
+  catch { return res.status(400).end(); }
   if (
     BLOCKED_PREFIXES.some(
       prefix => reqPath === prefix || reqPath.startsWith(prefix + '/') || reqPath.startsWith(prefix + '.')
