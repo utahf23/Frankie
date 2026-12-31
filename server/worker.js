@@ -1,7 +1,7 @@
 // Frankie payment server (Cloudflare Worker, Paystack).
 // Secrets: PAYSTACK_SECRET, FIREBASE_KEY, WEB_API_KEY, GEMINI_API_KEY (enables /ai)
 // Optional vars: AI_FREE_DAILY, AI_PREMIUM_DAILY, AI_PER_MINUTE, AI_MAX_CHARS
-const SITE = "https://utahf23.github.io/Studyapp/";
+const SITE = "https://utahf23.github.io/Frankie/";
 const DB = "ai-studio-studyapp-06558c54-d610-4a91-9639-b1f8e1ca57ef";
 const PLANS = { // id: [name, days, naira] - must match PLAN_SUB in index.html
   "daily-1": ["1 Day", 1, 300], "daily-3": ["3 Days", 3, 600], "weekly-1": ["1 Week", 7, 1000],
